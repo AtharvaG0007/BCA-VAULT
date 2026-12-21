@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { generateWithFallback } from "../_shared/ai-provider-router.ts";
 
 // ═══════════════════════════════════════════════════════════════
 // STUDENT LEARNING AI — BCA Vault
@@ -49,24 +50,33 @@ const admin = createClient(url, serviceKey, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-// ── Per-user rate limiting: 40 requests per 5 minutes ──────────
-const rateLimitMap = new Map<string, { count: number; resetTime: number }>();
-
-function checkRateLimit(userId: string): boolean {
-  const now = Date.now();
-  const entry = rateLimitMap.get(userId);
-
-  if (!entry || now > entry.resetTime) {
-    rateLimitMap.set(userId, { count: 1, resetTime: now + 5 * 60 * 1000 });
-    return true;
-  }
-
-  if (entry.count >= 40) {
+// Rate limiting is persisted in Postgres so concurrent Edge Function instances
+// share the same user window. No in-memory limit is treated as authoritative.
+async function checkRateLimit(userId: string): Promise<boolean> {
+  const { data, error } = await admin.schema("private").rpc("consume_bca_ai_request", {
+    p_user_id: userId,
+    p_limit: 40,
+    p_window_seconds: 300,
+  });
+  if (error) {
+    console.error("AI rate-limit RPC failed:", error);
+    // Fail closed: never bypass abuse protection when the shared limiter is unavailable.
     return false;
   }
+  return data === true;
+}
 
-  entry.count++;
-  return true;
+async function makeCacheKey(userId: string, semester: number | null, systemPrompt: string, history: unknown[], message: string): Promise<string> {
+  const material = JSON.stringify({
+    version: "bca-tutor-v2",
+    userId,
+    semester,
+    systemPrompt,
+    history,
+    message: message.trim(),
+  });
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(material));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 // ── BCA Detailed Syllabus Knowledge Base ───────────────────────
@@ -371,7 +381,7 @@ Deno.serve(async (request: Request) => {
     const userId = authData.user.id;
 
     // ── Rate limit per user ────────────────────────────────────
-    if (!checkRateLimit(userId)) {
+    if (!(await checkRateLimit(userId))) {
       return new Response(
         JSON.stringify({
           success: false,
@@ -485,25 +495,8 @@ Deno.serve(async (request: Request) => {
     // ── Build student-specific system prompt ───────────────────
     const systemPrompt = buildStudentPrompt(studentProfile, activeBundles, accessibleNotes);
 
-    // ── Call Gemini API ────────────────────────────────────────
-    const geminiKey = Deno.env.get("GEMINI_API_KEY") || Deno.env.get("GOOGLE_API_KEY");
-
-    if (!geminiKey) {
-      // Fallback to rule-based educational engine
-      const reply = generateEducationalFallback(
-        userMessage,
-        studentProfile.name,
-        studentProfile.semester
-      );
-      return new Response(
-        JSON.stringify({ success: true, reply, source: "student_learning_rules" }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    // Format conversation history with size bounds and validated roles
-    const contents: Array<{ role: string; parts: Array<{ text: string }> }> = [];
-
+    // ── Cache + multi-provider AI routing ─────────────────────
+    const safeHistory: Array<{ role: "user" | "model"; content: string }> = [];
     for (const item of history.slice(-8)) {
       if (
         item &&
@@ -512,57 +505,78 @@ Deno.serve(async (request: Request) => {
         typeof item.content === "string" &&
         item.content.trim().length > 0
       ) {
-        contents.push({
-          role: item.role,
-          parts: [{ text: item.content.slice(0, 1500) }],
-        });
+        safeHistory.push({ role: item.role, content: item.content.trim().slice(0, 1200) });
       }
     }
 
-    contents.push({
-      role: "user",
-      parts: [{ text: userMessage.slice(0, 1500) }],
-    });
+    const cacheKey = await makeCacheKey(
+      userId,
+      studentProfile.semester,
+      systemPrompt,
+      safeHistory,
+      userMessage,
+    );
 
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${geminiKey}`;
+    const { data: cached } = await admin
+      .from("ai_response_cache")
+      .select("response_text, provider, model")
+      .eq("cache_key", cacheKey)
+      .gt("expires_at", new Date().toISOString())
+      .maybeSingle();
 
-    const geminiRes = await fetch(geminiUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        system_instruction: {
-          parts: [{ text: systemPrompt }],
-        },
-        contents,
-        generationConfig: {
-          temperature: 0.65,
-          maxOutputTokens: 2048,
-          topP: 0.95,
-        },
-      }),
-    });
-
-    if (!geminiRes.ok) {
-      console.warn("Student learning Gemini API error:", await geminiRes.text());
-      const fallbackReply = generateEducationalFallback(
-        userMessage,
-        studentProfile.name,
-        studentProfile.semester
-      );
+    if (cached?.response_text) {
       return new Response(
-        JSON.stringify({ success: true, reply: fallbackReply, source: "student_learning_fallback" }),
-        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        JSON.stringify({
+          success: true,
+          reply: cached.response_text,
+          source: "student_learning_cache",
+          provider: cached.provider,
+          model: cached.model,
+          cached: true,
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
 
-    const geminiData = (await geminiRes.json()) as any;
-    const replyText =
-      geminiData?.candidates?.[0]?.content?.parts?.[0]?.text ||
-      generateEducationalFallback(userMessage, studentProfile.name, studentProfile.semester);
+    const generated = await generateWithFallback(systemPrompt, safeHistory, userMessage);
+    if (!generated) {
+      const fallbackReply = generateEducationalFallback(
+        userMessage,
+        studentProfile.name,
+        studentProfile.semester,
+      );
+      return new Response(
+        JSON.stringify({
+          success: true,
+          reply: fallbackReply,
+          source: "student_learning_rules",
+          aiUnavailable: true,
+        }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    // Cache writes are best-effort; an unavailable cache must not block tutoring.
+    await admin.from("ai_response_cache").upsert({
+      cache_key: cacheKey,
+      response_text: generated.text,
+      provider: generated.provider,
+      model: generated.model,
+      expires_at: new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString(),
+    }).then(({ error }) => {
+      if (error) console.warn("AI cache write failed:", error.message);
+    });
 
     return new Response(
-      JSON.stringify({ success: true, reply: replyText, source: "student_learning_gemini" }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      JSON.stringify({
+        success: true,
+        reply: generated.text,
+        source: "student_learning_provider",
+        provider: generated.provider,
+        model: generated.model,
+        cached: false,
+      }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (error: any) {
     console.error("student-learning-chat error:", error);
