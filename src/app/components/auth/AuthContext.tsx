@@ -173,8 +173,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         }
 
-        if(!profile) { setAppUser(null); return null; }
-        const studentUser=mapStudent(profile);
+        const rawMetaSem = nextUser.user_metadata?.semester;
+        const fallbackSem = typeof rawMetaSem === "number" ? rawMetaSem : Number(rawMetaSem) || 1;
+
+        const studentUser: AppUser = profile
+          ? mapStudent(profile)
+          : {
+              uid: userId,
+              name:
+                nextUser.user_metadata?.full_name ||
+                nextUser.user_metadata?.name ||
+                nextUser.email?.split("@")[0] ||
+                "Student",
+              email: nextUser.email || "",
+              role: "member" as UserRole,
+              status: "active" as const,
+              semester: fallbackSem,
+              branch: nextUser.user_metadata?.course || "BCA",
+              createdAt: nextUser.created_at || new Date().toISOString(),
+              createdBy: "system",
+            };
+
         profileMemoryCache.set(userId, { profile: studentUser, timestamp: Date.now() });
         setAppUser(studentUser);
         return studentUser;
@@ -230,7 +249,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     void initializeAuth();
 
-    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (!mounted) return;
       const currentUser = session?.user ?? null;
       const currentUserId = currentUser?.id ?? null;
@@ -254,7 +273,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       lastHandledUserId = currentUserId;
       setUser(currentUser);
-      setTimeout(()=>{if(mounted)void loadProfile(currentUser).finally(()=>{if(mounted)setLoading(false)})},0);
+      await loadProfile(currentUser);
+      if (mounted) setLoading(false);
     });
 
     return () => {
@@ -320,7 +340,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Never perform a fallback sign-in after a signup failure. It can create
         // additional Auth traffic and makes rate-limit incidents worse.
         if (isRateLimitError(error)) {
-          console.warn("[AuthContext] Signup rate limited.");
+          console.warn("[AuthContext] Signup rate limited; payment remains independent.");
         }
         return {
           user: null,

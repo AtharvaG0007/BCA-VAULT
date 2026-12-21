@@ -311,7 +311,7 @@ export function AdminQuizManagement() {
           label: 'PUBLISHED',
           display: 'Results Published',
           badgeClass: 'bg-blue-950/80 text-blue-300 border-blue-700/80',
-          desc: 'Final scores and verified ranks published.'
+          desc: 'Final scores published. Verified Top 3 winners can claim their ₹299 offer.'
         };
       default:
         return {
@@ -634,7 +634,7 @@ export function AdminQuizManagement() {
           <h2 className="text-xl font-bold text-white">No quiz created yet</h2>
           <p className="mt-2 text-sm text-slate-400 max-w-md mx-auto">
             Create your first quiz competition to test student knowledge, monitor live attempts, and
-            publish verified results.
+            award the Top 3 ₹299 offer.
           </p>
           <Button
             onClick={() => setShowCreateWizard(true)}
@@ -688,7 +688,7 @@ export function AdminQuizManagement() {
                   </span>
                   <span className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-950/80 px-3 py-1.5 text-xs font-medium text-amber-300">
                     <Award className="h-3.5 w-3.5 text-amber-400" />
-                    Top 3 verified
+                    Top 3 Verified → <strong>₹299</strong>
                   </span>
                 </div>
               </div>
@@ -812,9 +812,9 @@ export function AdminQuizManagement() {
                       onClick={() =>
                         setConfirmModal({
                           isOpen: true,
-                          title: 'Publish results?',
+                          title: 'Publish Results & Activate ₹299 Rewards?',
                           description:
-                            'Publish the leaderboard with reviewed ranks.',
+                            'This will publish the leaderboard and award the account-bound ₹299 reward to the Top 3 approved candidates.',
                           confirmLabel: 'Publish Final Results',
                           destructive: false,
                           action: handlePublishResults
@@ -1065,8 +1065,8 @@ export function AdminQuizManagement() {
                   <div className="space-y-1">
                     <strong className="block text-slate-200">4. Top 3 Rewards</strong>
                     <span>
-                      Review the top three attempts before publication.
-
+                      Admin approves the top 3 candidates. Approved accounts unlock the ₹299 offer
+                      directly upon publication.
                     </span>
                   </div>
                 </div>
@@ -1347,8 +1347,8 @@ export function AdminQuizManagement() {
                 <div>
                   <h3 className="text-lg font-bold text-white">Results & Top 3 Winner Selection</h3>
                   <p className="text-xs text-slate-400">
-                    Highest score first. Ties broken by server completion time.
-
+                    Highest score first. Ties broken by server completion time. Approved Top 3 unlock
+                    the ₹299 offer.
                   </p>
                 </div>
 
@@ -1357,9 +1357,9 @@ export function AdminQuizManagement() {
                     onClick={() =>
                       setConfirmModal({
                         isOpen: true,
-                        title: 'Publish results?',
+                        title: 'Publish Results and Activate ₹299 Rewards?',
                         description:
-                          'Publish reviewed scores for students.',
+                          'This will publish final scores for students and activate the ₹299 bundle discount for verified Top 3 accounts.',
                         confirmLabel: 'Publish Results',
                         action: handlePublishResults
                       })
@@ -2077,7 +2077,7 @@ function CreateQuizWizardModal({
                 <li>One question at a time; no backward navigation.</li>
                 <li>Server-authoritative timer: {secondsPerQuestion}s per question.</li>
                 <li>Randomized question pool & randomized answer options.</li>
-                <li>Review the top three scores before publication.</li>
+                <li>Top 3 approved winners receive the ₹299 offer.</li>
               </ul>
             </div>
 
@@ -2112,7 +2112,7 @@ function CreateQuizWizardModal({
                   <strong>Status:</strong> Draft (Ready to populate)
                 </div>
                 <div>
-                  <strong>Ranking:</strong> Top 3
+                  <strong>Reward:</strong> ₹299 for Top 3
                 </div>
               </div>
             </div>

@@ -116,7 +116,7 @@ function AuthStatusBadge({ isVerified, confirmedAt }: { isVerified?: boolean; co
 }
 
 // ── Admin Notice Board Management ─────────────────────────────────────────────
-const NOTICE_TYPES = ["general", "academic", "study", "important"] as const;
+const NOTICE_TYPES = ["general", "academic", "payment", "study", "important"] as const;
 const NOTICE_PRIORITIES = ["normal", "important"] as const;
 
 interface AdminNotice {
@@ -476,8 +476,6 @@ export function SuperAdminDashboard() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [paymentFilter, setPaymentFilter] = useState("all");
-  const [studentPage,setStudentPage]=useState(0);
-  const [studentCount,setStudentCount]=useState(0);
   const [search, setSearch] = useState("");
   const [modal, setModal] = useState<any>(null);
   const [actionLoading, setActionLoading] = useState(false);
@@ -573,7 +571,7 @@ export function SuperAdminDashboard() {
       const needsReferrals = activeTab === "dashboard" || activeTab === "referrals";
       const [p, s, b, n, ref] = await Promise.all([
         needsPayments ? adminApi.listPayments(paymentFilter, search) : Promise.resolve(null),
-        needsStudents ? adminApi.listStudents(activeTab === "students" ? search : "",activeTab==="students"?studentPage:0) : Promise.resolve(null),
+        needsStudents ? adminApi.listStudents(activeTab === "students" ? search : "") : Promise.resolve(null),
         needsBundles ? adminApi.listBundles() : Promise.resolve(null),
         needsNotes ? adminApi.listNotes() : Promise.resolve(null),
         needsReferrals ? adminApi.listReferrals() : Promise.resolve(null),
@@ -584,7 +582,6 @@ export function SuperAdminDashboard() {
         throw errors[0];
       }
 
-      if(s)setStudentCount(s.count??s.data.length);
       setData((current) => ({
         ...current,
         ...(p && { payments: p.data || [] }),
@@ -610,7 +607,7 @@ export function SuperAdminDashboard() {
 
   useEffect(() => {
     void loadData();
-  }, [activeTab, paymentFilter,studentPage]);
+  }, [activeTab, paymentFilter]);
 
   const payments = data.payments || [];
   const students = data.students || [];
@@ -781,7 +778,7 @@ export function SuperAdminDashboard() {
 
   return (
     <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col lg:flex-row">
-      <a className="fixed right-4 bottom-4 z-40 bg-white rounded-xl p-3 text-blue-900" href="/admin/academic">Academic management</a>
+      {/* Sidebar */}
       {/* Mobile Top Header */}
       <header className="lg:hidden sticky top-0 z-40 bg-slate-950 border-b border-slate-800 px-4 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -1016,7 +1013,7 @@ export function SuperAdminDashboard() {
               <div className="space-y-6">
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   {[
-                    { label: "Total Students", value: studentCount },
+                    { label: "Total Students", value: students.length },
                     {
                       label: "Pending Payments",
                       value: payments.filter((x) => x.status === "pending").length,
@@ -1118,7 +1115,7 @@ export function SuperAdminDashboard() {
                       type="text"
                       placeholder="Search name, email, UTR..."
                       value={search}
-                      onChange={(e) => {setSearch(e.target.value);setStudentPage(0)}}
+                      onChange={(e) => setSearch(e.target.value)}
                       onKeyDown={(e) => e.key === "Enter" && loadData()}
                       className="rounded-xl border border-slate-700 bg-slate-950 pl-9 pr-4 py-1.5 text-xs text-white placeholder-slate-500 outline-none focus:border-indigo-500"
                     />
@@ -1397,7 +1394,7 @@ export function SuperAdminDashboard() {
                   <div className="flex items-center gap-2.5">
                     <h2 className="text-base sm:text-lg font-bold text-white">Students</h2>
                     <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-400">
-                      {studentCount}
+                      {students.length}
                     </span>
                   </div>
 
@@ -1408,7 +1405,7 @@ export function SuperAdminDashboard() {
                         type="text"
                         placeholder="Search students..."
                         value={search}
-                        onChange={(e) => {setSearch(e.target.value);setStudentPage(0)}}
+                        onChange={(e) => setSearch(e.target.value)}
                         onKeyDown={(e) => e.key === "Enter" && loadData()}
                         className="rounded-xl border border-slate-700 bg-slate-950 pl-8 pr-3.5 py-1.5 text-xs text-white placeholder-slate-500 outline-none focus:border-indigo-500 w-44 sm:w-56"
                       />
@@ -1434,7 +1431,6 @@ export function SuperAdminDashboard() {
                 </div>
 
                 <div className="rounded-2xl border border-slate-800 bg-slate-950 p-5">
-                  <div className="flex items-center gap-4 mb-4"><button disabled={!studentPage} onClick={()=>setStudentPage(studentPage-1)}>Previous</button>Page {studentPage+1}<button disabled={(studentPage+1)*50>=studentCount} onClick={()=>setStudentPage(studentPage+1)}>Next</button></div>
                   {students.length === 0 ? (
                     <div className="py-12 text-center text-xs text-slate-500">No registered students found.</div>
                   ) : (

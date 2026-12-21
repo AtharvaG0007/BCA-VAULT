@@ -19,17 +19,6 @@ app.use(
   }),
 );
 
-// The legacy KV commerce routes are retained only for the audit archive.
-app.use("/make-server-6704fe8f/*",async (c:any,next:()=>Promise<void>)=>{
- if(!/^\/make-server-6704fe8f\/(payments|orders|bundles|packages|config)(\/|$)/.test(c.req.path))return next()
- if(c.req.method!=="GET")return c.json({error:"Retired endpoint"},410)
- const {userId}=await verifyAuth(c)
- if(!userId)return c.json({error:"Sign in required"},401)
- const {data}=await serviceClient().from("admin_profiles").select("user_id").eq("user_id",userId).eq("role","superadmin").eq("status","active").maybeSingle()
- if(!data)return c.json({error:"Administrator required"},403)
- return next()
-})
-
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
 function serviceClient() {
@@ -485,6 +474,29 @@ app.get("/make-server-6704fe8f/orders", async (c) => {
   }
 });
 
+app.post("/make-server-6704fe8f/orders", async (c) => {
+  try {
+    const { userId, error: authError } = await verifyAuth(c);
+    if (authError || !userId) return c.json({ error: authError }, 401);
+    const body = await c.req.json();
+    const id = nanoid();
+    const order = {
+      ...body,
+      id,
+      uid: userId,
+      createdAt: new Date().toISOString(),
+      status: "pending",
+    };
+    await kv.set(`bca:order:${id}`, order);
+    return c.json({ order }, 201);
+  } catch (err: any) {
+    console.log("[Orders] Create error:", err.message);
+    return c.json({ error: `Failed to create order: ${err.message}` }, 500);
+  }
+});
+
+// ─── Downloads ───────────────────────────────────────────────────────────────
+
 app.get("/make-server-6704fe8f/downloads/user/:uid", async (c) => {
   try {
     const { userId, error: authError } = await verifyAuth(c);
@@ -701,7 +713,62 @@ app.post("/make-server-6704fe8f/bookmarks/:uid", async (c) => {
 
 // ─── Payments (Manual UPI) ───────────────────────────────────────────────────
 
-// Historical evidence remains available for administrative review.
+// Student initiates payment
+app.post("/make-server-6704fe8f/payments/initiate", async (c) => {
+  try {
+    const { userId, error: authError } = await verifyAuth(c);
+    if (authError || !userId) return c.json({ error: authError }, 401);
+    const { noteId, bundleId, amount, title } = await c.req.json();
+    const id = nanoid();
+    const payment = {
+      id,
+      userId,
+      noteId: noteId ?? null,
+      bundleId: bundleId ?? null,
+      amount,
+      title,
+      status: "pending_screenshot",
+      screenshotUrl: null,
+      screenshotPath: null,
+      adminNote: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    await kv.set(`bca:payment:${id}`, payment);
+    return c.json({ payment }, 201);
+  } catch (err: any) {
+    console.log("[Payments] Initiate error:", err.message);
+    return c.json({ error: `Failed to initiate payment: ${err.message}` }, 500);
+  }
+});
+
+// Student uploads screenshot reference after uploading to storage
+app.put("/make-server-6704fe8f/payments/:id/screenshot", async (c) => {
+  try {
+    const { userId, error: authError } = await verifyAuth(c);
+    if (authError || !userId) return c.json({ error: authError }, 401);
+    const id = c.req.param("id");
+    const { screenshotPath, screenshotUrl } = await c.req.json();
+    const existing = await kv.get(`bca:payment:${id}`);
+    if (!existing) return c.json({ error: "Payment not found" }, 404);
+    if (existing.userId !== userId) return c.json({ error: "Forbidden" }, 403);
+    const updated = {
+      ...existing,
+      screenshotPath,
+      screenshotUrl,
+      status: "pending_review",
+      updatedAt: new Date().toISOString(),
+    };
+    await kv.set(`bca:payment:${id}`, updated);
+    await logActivityInternal(userId, "payment_screenshot_uploaded", "member", { paymentId: id });
+    return c.json({ payment: updated });
+  } catch (err: any) {
+    console.log("[Payments] Screenshot error:", err.message);
+    return c.json({ error: `Failed to update payment: ${err.message}` }, 500);
+  }
+});
+
+// Get single payment screenshot as signed URL
 app.get("/make-server-6704fe8f/payments/:id/screenshot-url", async (c) => {
   try {
     const { error } = await requireRole(c, ["admin", "superadmin"]);
@@ -790,6 +857,41 @@ app.put("/make-server-6704fe8f/payments/:id/verify", async (c) => {
 });
 
 // Student: get my payments
+app.get("/make-server-6704fe8f/payments/user/:uid", async (c) => {
+  try {
+    const { userId, error: authError } = await verifyAuth(c);
+    if (authError || !userId) return c.json({ error: authError }, 401);
+    const uid = c.req.param("uid");
+    if (userId !== uid) return c.json({ error: "Forbidden" }, 403);
+    const all = await kv.getByPrefix("bca:payment:");
+    const mine = all.filter((p: any) => p.userId === uid);
+    mine.sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    return c.json({ payments: mine });
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
+  }
+});
+
+// Storage: upload URL for payment screenshot
+app.post("/make-server-6704fe8f/payments/upload-url", async (c) => {
+  try {
+    const { userId, error: authError } = await verifyAuth(c);
+    if (authError || !userId) return c.json({ error: authError }, 401);
+    const { fileName, paymentId } = await c.req.json();
+    const supabase = serviceClient();
+    const filePath = `${userId}/${paymentId}/${Date.now()}-${fileName}`;
+    const { data, error: signError } = await supabase.storage
+      .from("make-6704fe8f-payment-screenshots")
+      .createSignedUploadUrl(filePath);
+    if (signError) return c.json({ error: `Storage error: ${signError.message}` }, 500);
+    return c.json({ signedUrl: data.signedUrl, token: data.token, path: filePath });
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
+  }
+});
+
+// ─── Platform Config ─────────────────────────────────────────────────────────
+
 app.get("/make-server-6704fe8f/config", async (c) => {
   try {
     const { error } = await requireRole(c, ["superadmin"]);
@@ -820,4 +922,16 @@ app.put("/make-server-6704fe8f/config", async (c) => {
 });
 
 // Public config (UPI ID only, no secrets)
+app.get("/make-server-6704fe8f/config/public", async (c) => {
+  try {
+    const config = await kv.get("bca:platform:config") ?? {
+      upiId: "bcavault@upi",
+      upiName: "BCA Vault",
+    };
+    return c.json({ upiId: config.upiId, upiName: config.upiName });
+  } catch (err: any) {
+    return c.json({ error: err.message }, 500);
+  }
+});
+
 Deno.serve(app.fetch);

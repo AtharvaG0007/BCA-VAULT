@@ -4,20 +4,18 @@ import { publicError, requireAdmin, supabaseAdmin } from "../_supabaseAdmin";
 const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  const caller = await requireAdmin(req, res,true);
+  const caller = await requireAdmin(req, res);
   if (!caller) return;
   const client = supabaseAdmin();
   try {
     if (req.method === "GET") {
-      const page=Number(req.query.page??0);
-      if(!Number.isSafeInteger(page)||page<0||page>100000)return res.status(400).json({error:"Invalid page."});
-      const { data: profiles, error: profilesError } = await client.from("profiles").select("*").order("created_at", { ascending: false }).range(page*25,page*25+24);
+      const { data: profiles, error: profilesError } = await client.from("profiles").select("*").order("created_at", { ascending: false });
       if (profilesError) throw profilesError;
       if (!profiles?.length) return res.status(200).json({ students: [] });
 
       const [accessRes, authUsersRes] = await Promise.all([
         client.from("access_permissions").select("id,user_id,status,bundle_id,bundles(title)").in("user_id", profiles.map((profile) => profile.user_id)),
-        Promise.all(profiles.map(p=>client.auth.admin.getUserById(p.user_id))),
+        client.auth.admin.listUsers({ perPage: 1000 }),
       ]);
       if (accessRes.error) throw accessRes.error;
       const accessByUserId = new Map<string, typeof accessRes.data>();
@@ -27,8 +25,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         accessByUserId.set(access.user_id, existing);
       }
       const authUserMap = new Map<string, { email_confirmed_at?: string | null; confirmed_at?: string | null; is_verified: boolean }>();
-      authUsersRes.forEach(({data:{user:u}}) => {
-        if(!u)return;
+      (authUsersRes.data?.users || []).forEach((u) => {
         const confirmed = Boolean(u.email_confirmed_at || (u as any).confirmed_at);
         authUserMap.set(u.id, {
           email_confirmed_at: u.email_confirmed_at || (u as any).confirmed_at || null,
@@ -77,7 +74,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           if (createError || !authData?.user) throw createError ?? new Error("Unable to create student account.");
           userId = authData.user.id;
         } else {
-          const appBase = process.env.APP_URL || "https://bcavault.in";
+          const appBase = process.env.APP_URL || "https://bca-vault.portalbcavault.workers.dev";
           const { data, error } = await client.auth.admin.inviteUserByEmail(email, {
             data: { full_name: fullName },
             redirectTo: `${appBase.replace(/\/$/, "")}/auth/update-password`,

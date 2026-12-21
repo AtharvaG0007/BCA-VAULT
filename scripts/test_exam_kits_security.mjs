@@ -166,11 +166,19 @@ try {
     assert.deepEqual(entitlements.rows.map((row) => row.subject_id), ["foundation"]);
   });
 
-  await check("retired student endpoints cannot create orders or sign kit files", async () => {
+  await check("student delivery signs only fixed-bucket metadata after checking the owner entitlement", async () => {
     const source = await readFile("supabase/functions/exam-kits/index.ts", "utf8");
-    assert.match(source,/if \(!action.startsWith\("admin-"\)\).*410/);
-    assert.doesNotMatch(source,/create-order|submit-payment|my-content|my-orders|create-upload/);
-    assert.match(source,/isAdmin\(user.id\)/);
+    assert.match(source, /const contentBucket = "most-repeated-questions"/);
+    assert.match(source, /\.eq\("user_id", user\.id\)[\s\S]*?\.eq\("subject_id", subjectId\)/);
+    assert.match(source, /\.eq\("storage_bucket", contentBucket\)[\s\S]*?\.eq\("published", true\)/);
+    assert.match(source, /\.from\(contentBucket\)\s*\.createSignedUrl\(item\.storage_path, 300\)/);
+    assert.doesNotMatch(source, /from\(item\.storage_bucket\)/);
+  });
+
+  await check("order price comes from the server plan table, never the client amount", async () => {
+    const source = await readFile("supabase/functions/exam-kits/index.ts", "utf8");
+    assert.match(source, /amount:\s*plan\.price/);
+    assert.doesNotMatch(source, /amount:\s*body\.amount/);
   });
 
   console.log(`\n${checks.length} Exam Kit security checks passed.`);

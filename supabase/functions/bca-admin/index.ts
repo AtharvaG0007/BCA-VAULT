@@ -2,7 +2,6 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type User } from "npm:@supabase/supabase-js@2";
 
 const ALLOWED_ORIGINS = new Set([
-  ...(Deno.env.get("NOTE_ALLOWED_ORIGINS")||"").split(",").map(s=>s.trim()),
   "https://bca-vault.portalbcavault.workers.dev",
   "https://bcavault.in",
   "https://www.bcavault.in",
@@ -396,14 +395,12 @@ Deno.serve(async (request: Request) => {
     }
 
     if (request.method === "POST" && pathname === "/students/list") {
-      const body=await request.json().catch(()=>({}));
-      const search=String(body.search||"").replace(/[^a-zA-Z0-9@. +_-]/g,"").slice(0,100);
-      const page=Number.isInteger(body.page)&&body.page>=0&&body.page<100000?body.page:0;
+      const { search = "" } = await request.json().catch(() => ({}));
       let q = admin
         .from("profiles")
         .select("user_id,full_name,email,phone,course,semester,status,created_at,updated_at", { count: "exact" })
         .order("created_at", { ascending: false })
-        .range(page*50,page*50+49);
+        .range(0, 99);
 
       if (search) {
         q = q.or(`full_name.ilike.%${search}%,email.ilike.%${search}%,phone.ilike.%${search}%`);
@@ -494,8 +491,7 @@ Deno.serve(async (request: Request) => {
 
     if (request.method === "POST" && pathname === "/students/reset-password") {
       const { email } = await request.json().catch(() => ({}));
-      const requested = request.headers.get("Origin") || "";
-      const origin = ALLOWED_ORIGINS.has(requested) && requested ? requested : "https://bcavault.in";
+      const origin = request.headers.get("Origin") || "https://bca-vault.portalbcavault.workers.dev";
       const redirectUrl = `${origin.replace(/\/$/, "")}/auth/update-password`;
       const { error } = await admin.auth.resetPasswordForEmail(String(email), { redirectTo: redirectUrl });
       if (error) return respond({ success: false, error: error.message }, 400, corsHeaders);

@@ -131,8 +131,12 @@ export function QuizDiscovery() {
     ctaLink = '/app/quiz?mode=practice';
     ctaVariant = 'default';
   } else if (detail) {
-    if (detail.competition.status === 'RESULTS_PUBLISHED') {
-      ctaText = 'View Results';
+    if (detail.winner) {
+      ctaText = 'Get Bundle · ₹100';
+      ctaLink = '/purchase?quizReward=1';
+    } else if (detail.competition.status === 'RESULTS_PUBLISHED') {
+      ctaText = 'Get Semester 1 Bundle · ₹100';
+      ctaLink = '/purchase';
       ctaVariant = 'outline';
     } else if (detail.attempt) {
       ctaText = detail.attempt.status === 'ACTIVE' ? 'Resume Quiz' : 'View Submission';
@@ -181,7 +185,7 @@ export function QuizDiscovery() {
           </h2>
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
             {competition
-              ? 'Practice with instant feedback to learn, or take the official timed challenge.'
+              ? 'Practice with instant feedback to learn, or take the official timed challenge. All students can purchase the bundle for ₹100.'
               : 'Prepare and master Semester 1 concepts with instant answer feedback. New official competitions will be announced soon!'}
           </p>
           <div className="flex flex-wrap items-center gap-2 sm:gap-3 pt-1">
@@ -193,6 +197,9 @@ export function QuizDiscovery() {
             </span>
             <span className="rounded-xl border border-emerald-300 bg-emerald-50/90 px-3 py-1.5 text-xs font-bold text-emerald-900 shadow-2xs">
               🎯 Instant Feedback Practice
+            </span>
+            <span className="rounded-xl border border-amber-300 bg-amber-50/90 px-3 py-1.5 text-xs font-bold text-amber-900 shadow-2xs">
+              🎓 All Students → ₹100
             </span>
           </div>
         </div>
@@ -629,6 +636,10 @@ function QuizContent() {
                       <li>Final scores and verified Top 3 winners are published after official review.</li>
                     </ul>
 
+                    <p className="mt-5 text-sm font-medium text-slate-800">
+                      🎓 All students can get the Semester 1 bundle for ₹100.
+                    </p>
+
                     {c.start_at && (
                       <p className="mt-3 text-sm text-slate-500">
                         Opens {new Date(c.start_at).toLocaleString('en-IN')} · closes{' '}
@@ -810,8 +821,28 @@ function QuizContent() {
                         <p className="text-sm text-slate-600">
                           Completion time: {(state.result.completion_ms / 1000).toFixed(2)} seconds.
                         </p>
-                        {state.winner && <h3>Place {state.winner.rank}</h3>}
-                        <Link to="/app/notes">Review study material</Link>
+                        {state.winner ? (
+                          <div className="mt-6 rounded-xl bg-amber-50 border border-amber-200 p-5">
+                            <h3 className="font-bold text-amber-900 text-lg">
+                              🏆 Top 3 Winner · Place {state.winner.rank}
+                            </h3>
+                            <p className="mt-2 text-sm text-amber-900">
+                              Congratulations on your quiz result! The Semester 1 bundle is available to every student for ₹100.
+                            </p>
+                            <Button asChild className="mt-4 bg-[#1E40AF] text-white font-bold">
+                              <Link to="/purchase?quizReward=1">Get Bundle · ₹100</Link>
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="mt-6 border-t pt-5">
+                            <p className="text-slate-700">
+                              Thank you for taking part. Keep building your Semester 1 knowledge.
+                            </p>
+                            <Button asChild variant="outline" className="mt-4 min-h-12 font-bold">
+                              <Link to="/purchase">Get Semester 1 Bundle · ₹100</Link>
+                            </Button>
+                          </div>
+                        )}
                       </>
                     )}
                   </section>

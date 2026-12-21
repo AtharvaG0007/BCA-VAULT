@@ -107,7 +107,7 @@ Deno.serve(async (request: Request) => {
 
     // Notes-only access is granted to any existing registered student profile.
     // Other account-gated features continue to use the profile's active status.
-    if (profileErr || !profile || !["active","inactive"].includes(profile.status)) {
+    if (profileErr || !profile) {
       return respond(
         { success: false, error: "A registered student account is required to access notes." },
         403,
@@ -118,7 +118,7 @@ Deno.serve(async (request: Request) => {
     // 2. Fetch note details
     const { data: note, error: noteErr } = await admin
       .from("notes")
-      .select("id, title, subject, semester, storage_bucket, storage_path, published, status, updated_at, bundle_id")
+      .select("id, title, subject, semester, storage_bucket, storage_path, published, bundle_id")
       .eq("id", noteId)
       .maybeSingle();
 
@@ -133,7 +133,7 @@ Deno.serve(async (request: Request) => {
       );
     }
 
-    if (!note.published || note.status !== "published") {
+    if (!note.published) {
       return respond(
         { success: false, error: "This note is currently not published." },
         403,
@@ -141,12 +141,52 @@ Deno.serve(async (request: Request) => {
       );
     }
 
-    if (!["Bca_notes","bca-notes","most-repeated-questions"].includes(note.storage_bucket) ||
-        !note.storage_path || note.storage_path.startsWith(".watermarked/") || note.storage_path.includes("..")) {
-      return respond({success:false,error:"Invalid academic file."},403,corsHeaders);
+    // 3. Classify resource type. Regular published notes are free; question-answer packs remain gated.
+    const isPaidQuestionResource = (
+      /most[\s_-]*repeated[\s_-]*(questions|topics)/i.test(note.title || "") ||
+      /most[\s_-]*repeated[\s_-]*(questions|topics)|repted[\s_-]*(questions|topics)|refral_bouns|referral_bonus|questions_complete|question.*answer/i.test(note.storage_path || "")
+    );
+
+    // 4. Verify student authorization
+    // Regular published notes are free for active student accounts. Paid question packs
+    // are served only through Exam Kits after a verified order grants an entitlement.
+    if (isPaidQuestionResource) {
+      // Audit log access denial
+      try {
+        await admin.from("activity_logs").insert({
+          actor_id: userId,
+          action: "DOCUMENT_ACCESS_DENIED",
+          target_type: "note",
+          target_id: note.id,
+          metadata: {
+            note_title: note.title,
+            bundle_id: note.bundle_id,
+            reason: "paid_question_pack_requires_exam_kit_entitlement",
+          },
+        });
+      } catch (logErr) {
+        console.warn("Access denied audit log error:", logErr);
+      }
+
+      return respond(
+        {
+          success: false,
+          error: "Most Repeated Questions are available through Exam Kits after payment verification.",
+        },
+        403,
+        corsHeaders
+      );
     }
+
+    // 5. Generate short-lived signed URL (180 seconds = 3 minutes)
+    // Short expiration ensures links cannot be effectively shared while giving ample time to stream
     const SIGNED_URL_TTL = 180;
-    const candidateBuckets = [note.storage_bucket];
+    const candidateBuckets = [
+      note.storage_bucket,
+      "Bca_notes",
+      "bca-notes",
+    ].filter((b, idx, arr): b is string => Boolean(b) && arr.indexOf(b) === idx);
+
     const rawPath = note.storage_path || "";
     const candidatePaths = [
       rawPath,
@@ -251,18 +291,16 @@ Deno.serve(async (request: Request) => {
     // 6. Dynamic Server-Side PDF Watermarking (Per-Student, Master Untouched)
     // Stamps the PDF binary with student identity so browser native downloads retain the watermark.
     let finalSignedUrl = signedUrl;
-    const version=note.updated_at? "-"+new Date(note.updated_at).getTime():"";
-    const fileName=note.id+version+".pdf";
-    const watermarkedPath = `.watermarked/${userId}/${fileName}`;
+    const watermarkedPath = `.watermarked/${userId}/${note.id}.pdf`;
 
     try {
       const storageBucket = matchedBucket || "bca-notes";
       // Check if already watermarked and cached
       const { data: existingList } = await admin.storage
         .from(storageBucket)
-        .list(`.watermarked/${userId}`, { limit: 10, search: fileName });
+        .list(`.watermarked/${userId}`, { limit: 10, search: `${note.id}.pdf` });
 
-      const isCached = existingList && existingList.some((f) => f.name === fileName);
+      const isCached = existingList && existingList.some((f) => f.name === `${note.id}.pdf`);
 
       if (isCached) {
         const { data: cachedSign, error: cachedSignErr } = await admin.storage

@@ -3,7 +3,7 @@ import { Bell, Check, Edit3, Loader2, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { adminSupabase } from "@/lib/supabase/client";
 
-const TYPES = ["general", "academic", "study", "important"] as const;
+const TYPES = ["general", "academic", "payment", "study", "important"] as const;
 type NoticeType = (typeof TYPES)[number];
 
 type Notice = {
@@ -20,6 +20,7 @@ type Notice = {
 const typeLabel: Record<NoticeType, string> = {
   general: "General",
   academic: "Academic",
+  payment: "Payment",
   study: "Study",
   important: "Important",
 };
@@ -34,7 +35,7 @@ export function AdminNoticeBoardPage() {
 
   const load = async () => {
     setLoading(true);
-    const { data, error } = await adminSupabase.from("notices").select("id,title,message,type:notice_type,priority,published,published_at:updated_at,created_at").neq("notice_type","payment").order("created_at", { ascending: false }).limit(100);
+    const { data, error } = await adminSupabase.from("admin_notices").select("id,title,message,type,priority,published,published_at,created_at").order("created_at", { ascending: false });
     if (error) toast.error(error.message);
     setNotices((data as Notice[]) || []);
     setLoading(false);
@@ -62,10 +63,10 @@ export function AdminNoticeBoardPage() {
     }
     setSaving(true);
     try {
-      const payload = { title: form.title.trim(), message: form.message.trim(), notice_type: form.type, priority: form.priority, published: form.published };
+      const payload = { title: form.title.trim(), message: form.message.trim(), type: form.type, priority: form.priority, published: form.published, published_at: form.published ? (editing?.published_at || new Date().toISOString()) : null };
       const result = editing
-        ? await adminSupabase.from("notices").update(payload).eq("id", editing.id)
-        : await adminSupabase.from("notices").insert({ ...payload, created_by: (await adminSupabase.auth.getUser()).data.user?.id || null });
+        ? await adminSupabase.from("admin_notices").update(payload).eq("id", editing.id)
+        : await adminSupabase.from("admin_notices").insert({ ...payload, created_by: (await adminSupabase.auth.getUser()).data.user?.id || null });
       if (result.error) throw result.error;
       toast.success(editing ? "Notice updated." : "Notice published.");
       setFormOpen(false);
@@ -79,13 +80,13 @@ export function AdminNoticeBoardPage() {
 
   const togglePublished = async (notice: Notice) => {
     const next = !notice.published;
-    const { error } = await adminSupabase.from("notices").update({ published: next }).eq("id", notice.id);
+    const { error } = await adminSupabase.from("admin_notices").update({ published: next, published_at: next ? (notice.published_at || new Date().toISOString()) : null }).eq("id", notice.id);
     if (error) toast.error(error.message); else { toast.success(next ? "Notice published." : "Notice hidden."); await load(); }
   };
 
   const remove = async (notice: Notice) => {
     if (!window.confirm(`Delete “${notice.title}” permanently?`)) return;
-    const { error } = await adminSupabase.from("notices").delete().eq("id", notice.id);
+    const { error } = await adminSupabase.from("admin_notices").delete().eq("id", notice.id);
     if (error) toast.error(error.message); else { toast.success("Notice deleted."); await load(); }
   };
 

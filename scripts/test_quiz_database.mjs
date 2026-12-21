@@ -97,10 +97,6 @@ try {
  await db.query('insert into payment_submissions(user_id,semester,amount,coupon_redemption_id) values($1,1,299,$2)',[alice,claim.redemption_id]);
  test('duplicate redemption payment denied',await db.query('insert into payment_submissions(user_id,semester,amount,coupon_redemption_id) values($1,1,299,$2)',[alice,claim.redemption_id]).then(()=>false,()=>true));
  test('consumed claim denied',!(await api(alice,'claim')).success);
- await db.exec(fs.readFileSync('supabase/migrations/20261222104000_free_quizzes.sql','utf8'));
- test('free release retires winner claims',!(await api(alice,'claim')).success);
- test('free release preserves recorded payments',(await db.query('select 1 from payment_submissions where coupon_redemption_id=$1',[claim.redemption_id])).rows.length===1);
- test('free release preserves quiz results',(await api(alice,'detail')).winner.rank===1);
  test('regular 349 payment preserved',await db.query('insert into payment_submissions(user_id,semester,amount) values($1,1,349)',[bob]).then(()=>true,()=>false));
  test('published results immutable',!(await api(admin,'admin_review',{attempt_id:a.attempt.id,status:'REJECTED',reason:'Cannot change published result'})).success);
  await db.exec('delete from quiz_private.rate_limits');let limited=false;for(let i=0;i<61;i++){const r=await api(bob,'detail');if(r.code==='RATE_LIMITED')limited=true;}

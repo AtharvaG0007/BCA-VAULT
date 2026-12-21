@@ -24,10 +24,6 @@ function fixture({ auth = 'valid', profile = { status: 'active' }, note = null }
       if (auth === 'throw') throw new Error('simulated auth outage');
       return { data: { user: auth === 'valid' ? { id: 'student-test' } : null }, error: auth === 'valid' ? null : new Error('invalid') };
     } },
-    storage:{from(bucket){assert.equal(bucket,'bca-notes');return {
-       async createSignedUrl(path,ttl){assert.equal(ttl,180);return {data:{signedUrl:'https://storage.example/temporary?token=test'}}},
-       async list(){return {data:[{name:'test-note.pdf'}]}}
-    }}},
     from(table) {
       const query = {
         select() { return query; }, eq() { return query; }, or() { return query; },
@@ -87,11 +83,11 @@ for (const [name, options, req, status] of [
   ['invalid authentication', { auth: 'invalid' }, request(), 401],
   ['authentication service exception', { auth: 'throw' }, request(), 500],
   ['missing note ID', {}, request('POST', origin, 'token', {}), 400],
-  ['suspended profile is denied', { profile: { status: 'suspended' }, note: { id: 'test-note', title: 'Most Repeated Questions', published: true } }, request(), 403],
+  ['inactive account cannot access paid question pack', { profile: { status: 'inactive' }, note: { id: 'test-note', title: 'Most Repeated Questions', published: true } }, request(), 403],
   ['missing profile', { profile: null }, request(), 403],
   ['unknown note', {}, request(), 404],
   ['unpublished note', { note: { id: 'test-note', published: false } }, request(), 403],
-  ['private evidence bucket is denied', { note: { id: 'test-note', storage_bucket:'bca-payment-evidence',storage_path:'file.pdf',status:'published',published: true } }, request(), 403],
+  ['paid question note requires Exam Kit entitlement', { note: { id: 'test-note', title: 'Most Repeated Questions', published: true } }, request(), 403],
   ['unsupported HTTP method', {}, request('DELETE'), 405],
 ]) {
   await test(`${name} returns ${status} with CORS and JSON`, async () => {
@@ -105,8 +101,4 @@ await test('non-browser requests still require authentication', async () => {
   const r = await fixture().handler(request('POST', null, ''));
   assert.equal(r.status, 401); assert.equal(r.headers.get('Access-Control-Allow-Origin'), null);
 });
-for(const status of ['active','inactive'])await test('published question PDF is free for '+status+' registered student',async()=>{
-const r=await fixture({profile:{status},note:{id:'test-note',title:'Most Repeated Questions',status:'published',published:true,storage_bucket:'bca-notes',storage_path:'study.pdf'}}).handler(request())
-assert.equal(r.status,200);assert.ok((await r.json()).signedUrl)
-})
 console.log(`${passed} isolated note-access regression checks passed.`);

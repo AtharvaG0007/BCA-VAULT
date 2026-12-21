@@ -299,6 +299,7 @@ export function ProtectedPdfViewer({
     if (pdfDoc && !error) {
       void renderPage(true);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pdfDoc, currentPage]);
 
   // Debounced render for zoom/fit changes
@@ -306,6 +307,7 @@ export function ProtectedPdfViewer({
     if (pdfDoc && !error) {
       void renderPage(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scale, fitMode]);
 
   // ── Resize handling ───────────────────────────────────────────────────────
@@ -899,7 +901,7 @@ export function ProtectedPdfViewer({
                   </h3>
                   <p className="mt-1.5 text-xs text-slate-400 leading-relaxed">
                     You do not have active permission to view this note. Please
-                    check that the resource is still published.
+                    ensure your course bundle enrollment is verified.
                   </p>
                   <button
                     type="button"

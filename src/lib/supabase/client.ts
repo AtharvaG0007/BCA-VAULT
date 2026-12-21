@@ -21,3 +21,23 @@ export const adminSupabase = createClient(supabaseUrl, publicAnonKey, {
     storageKey: "bca_admin_auth",
   },
 });
+
+export const SERVER_URL = `${supabaseUrl}/functions/v1/make-server-6704fe8f`;
+
+export async function serverFetch(
+  path: string,
+  options: RequestInit = {}
+): Promise<Response> {
+  const { data: { session } } = await supabase.auth.getSession();
+  const token = session?.access_token ?? publicAnonKey;
+  return fetch(`${SERVER_URL}${path}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      "apikey": publicAnonKey,
+      "Authorization": `Bearer ${token}`,
+      ...(options.headers ?? {}),
+    },
+  });
+}
+

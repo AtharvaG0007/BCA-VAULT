@@ -78,9 +78,38 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
 
     void checkCurrentAdmin();
 
-    const { data: listener } = adminSupabase.auth.onAuthStateChange((_event, session) => {
-      if(!session){setUser(null);setLoading(false);return}
-      setTimeout(()=>{if(mounted)void checkCurrentAdmin()},0);
+    const { data: listener } = adminSupabase.auth.onAuthStateChange(async (_event, session) => {
+      if (!mounted) return;
+      const currentUser = session?.user;
+      if (!currentUser) {
+        setUser(null);
+        setLoading(false);
+        return;
+      }
+      const { data: adminProfile } = await adminSupabase
+        .from("admin_profiles")
+        .select("*")
+        .eq("user_id", currentUser.id)
+        .eq("role", "superadmin")
+        .eq("status", "active")
+        .maybeSingle();
+
+      if (mounted) {
+        if (adminProfile) {
+          setUser({
+            uid: adminProfile.user_id,
+            name: adminProfile.email,
+            email: adminProfile.email,
+            role: "superadmin",
+            status: "active",
+            createdAt: adminProfile.created_at,
+            createdBy: "system",
+          });
+        } else {
+          setUser(null);
+        }
+        setLoading(false);
+      }
     });
 
     return () => {
