@@ -6,7 +6,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { useAuth } from "@/app/components/auth/AuthContext";
-import { supabase } from "@/lib/supabase/client";
+
 
 function friendlyError(value: string): string {
   const text = String(value || "").trim();
@@ -23,7 +23,8 @@ function friendlyError(value: string): string {
 export function LoginPage({ initialMode = "signin" }: { initialMode?: "signin" | "signup" }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { signIn, signInWithGoogle, resetPassword, loading, user } = useAuth();
+  const [semester,setSemester]=useState(1);
+  const { signUp, signIn, signInWithGoogle, resetPassword, loading, user } = useAuth();
   const isSignupPath = location.pathname.includes("signup") || location.pathname.includes("register") || initialMode === "signup";
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">(isSignupPath ? "signup" : "signin");
   const [fullName, setFullName] = useState("");
@@ -35,7 +36,8 @@ export function LoginPage({ initialMode = "signin" }: { initialMode?: "signin" |
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const from = (location.state as any)?.from?.pathname;
+  const origin = (location.state as any)?.from;
+  const from = origin?.pathname ? origin.pathname+(origin.search||"") : undefined;
 
   useEffect(() => {
     if (user && !loading) navigate(from ?? "/dashboard", { replace: true });
@@ -57,12 +59,9 @@ export function LoginPage({ initialMode = "signin" }: { initialMode?: "signin" |
     if (password !== confirmPassword) { setError("Passwords do not match."); return; }
     setSubmitting(true);
     try {
-      const { data, error: fnError } = await supabase.functions.invoke("student-account-create", {
-        body: { fullName: fullName.trim(), phone: phone.trim(), email: email.trim().toLowerCase(), password, semester: 1 },
-      });
-      if (fnError) throw new Error(fnError.message || "Unable to create your account.");
-      if (!data?.success) throw new Error(data?.error || "Unable to create your account.");
-      await signIn(email, password);
+      const result=await signUp(email,password,fullName,semester,"BCA",phone);
+      if(result.error) throw result.error;
+      if(!result.session){setMode("signin");setSuccessMessage("Check your email to confirm your account before signing in.");return;}
       navigate("/app/dashboard", { replace: true });
     } catch (err: any) {
       setError(friendlyError(err.message || err));
@@ -88,7 +87,7 @@ export function LoginPage({ initialMode = "signin" }: { initialMode?: "signin" |
     <div className="min-h-screen bg-slate-50 flex">
       <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-indigo-700 via-indigo-800 to-slate-950 relative overflow-hidden flex-col justify-between p-12 text-white">
         <Link to="/" className="relative flex items-center gap-3"><div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center"><BookOpen className="w-5 h-5" /></div><span className="text-xl font-black">BCA Vault</span></Link>
-        <div className="relative max-w-lg"><div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-indigo-200 mb-6"><Sparkles className="h-3.5 w-3.5 text-amber-300" />Bharati Vidyapeeth Student Portal</div><h2 className="text-4xl font-bold text-white mb-4 leading-tight">{mode === "signup" ? "Create your Semester 1 account." : "Welcome back."}</h2><p className="text-indigo-200 text-base leading-relaxed">Create your account first, then purchase Semester 1 from your dashboard. Your notes unlock only after payment approval.</p></div>
+        <div className="relative max-w-lg"><div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-indigo-200 mb-6"><Sparkles className="h-3.5 w-3.5 text-amber-300" />Bharati Vidyapeeth Student Portal</div><h2 className="text-4xl font-bold text-white mb-4 leading-tight">{mode === "signup" ? "Create your student account." : "Welcome back."}</h2><p className="text-indigo-200 text-base leading-relaxed">Study your BCA syllabus, practise questions and keep track of revision.</p></div>
         <div className="relative text-xs text-white/50 border-t border-white/10 pt-6">Protected with Supabase Authentication</div>
       </div>
 
@@ -103,20 +102,20 @@ export function LoginPage({ initialMode = "signin" }: { initialMode?: "signin" |
           {mode === "signup" && (
             <form onSubmit={handleSignUp} className="space-y-3">
               <h1 className="text-2xl font-bold text-slate-900">Create Student Account</h1>
-              <p className="text-slate-500 text-xs mb-5">Create your account first. After login, your dashboard will guide you to the Semester 1 payment.</p>
+              <p className="text-slate-500 text-xs mb-5">All published learning materials are free.</p><label>Semester <select value={semester} onChange={e=>setSemester(Number(e.target.value))}>{[1,2,3,4,5,6].map(n=><option key={n}>{n}</option>)}</select></label>
               {error && <div className="flex items-start gap-2 bg-rose-50 border border-rose-200 rounded-2xl p-3.5 text-rose-700 text-xs"><AlertCircle className="w-4 h-4 shrink-0" /><span>{error}</span></div>}
               <div><Label className="text-xs font-bold text-slate-700 mb-1.5 block">Full Name</Label><div className="relative"><User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><Input value={fullName} onChange={e => setFullName(e.target.value)} required autoComplete="name" placeholder="Your full name" className="pl-10 h-11 rounded-xl" /></div></div>
               <div><Label className="text-xs font-bold text-slate-700 mb-1.5 block">Email address</Label><div className="relative"><Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><Input type="email" value={email} onChange={e => setEmail(e.target.value)} required autoComplete="email" placeholder="you@example.com" className="pl-10 h-11 rounded-xl" /></div></div>
               <div><Label className="text-xs font-bold text-slate-700 mb-1.5 block">Phone Number</Label><div className="relative"><Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" /><Input type="tel" value={phone} onChange={e => setPhone(e.target.value)} autoComplete="tel" placeholder="10-digit mobile number" className="pl-10 h-11 rounded-xl" /></div></div>
               <div className="grid grid-cols-2 gap-3"><div><Label className="text-xs font-bold text-slate-700 mb-1.5 block">Password</Label><Input type="password" value={password} onChange={e => setPassword(e.target.value)} required autoComplete="new-password" placeholder="••••••••" className="h-11 rounded-xl" /></div><div><Label className="text-xs font-bold text-slate-700 mb-1.5 block">Confirm</Label><Input type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required autoComplete="new-password" placeholder="••••••••" className="h-11 rounded-xl" /></div></div>
               <Button type="submit" disabled={submitting || googleLoading || loading} className="w-full h-11 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs">{submitting ? "Creating account..." : "Create Account"}<ArrowRight className="w-4 h-4 ml-1" /></Button>
-              <div className="rounded-2xl bg-indigo-50 border border-indigo-100 p-3.5 text-xs text-indigo-800"><strong>Next:</strong> you'll be signed in automatically and taken to your dashboard. Payment comes after account creation.</div>
+              <div className="rounded-2xl bg-indigo-50 border border-indigo-100 p-3.5 text-xs text-indigo-800"><strong>Next:</strong> Confirm your email if prompted, then open your dashboard.</div>
             </form>
           )}
 
           {mode === "signin" && (
             <form onSubmit={handleSignIn} className="space-y-4">
-              <h1 className="text-2xl font-bold text-slate-900">Sign in to your account</h1><p className="text-slate-500 text-xs mb-5">After signing in, your dashboard shows whether you need to purchase or can study.</p>
+              <h1 className="text-2xl font-bold text-slate-900">Sign in to your account</h1><p className="text-slate-500 text-xs mb-5">Continue with your notes, quizzes and study tasks.</p>
               {error && <div className="flex items-start gap-2 bg-rose-50 border border-rose-200 rounded-2xl p-3.5 text-rose-700 text-xs"><AlertCircle className="w-4 h-4 shrink-0" /><span>{error}</span></div>}
               {successMessage && <div className="flex items-start gap-2 bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 text-emerald-800 text-xs"><CheckCircle2 className="w-4 h-4 shrink-0" /><span>{successMessage}</span></div>}
               <div><Label className="text-xs font-bold text-slate-700 mb-1.5 block">Email address</Label><Input type="email" value={email} onChange={e => setEmail(e.target.value)} required autoComplete="email" placeholder="you@example.com" className="h-11 rounded-xl" /></div>

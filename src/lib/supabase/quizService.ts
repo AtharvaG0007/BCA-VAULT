@@ -11,7 +11,6 @@ export async function quizCall<T>(action: string, payload: Record<string, unknow
  return data as T;
 }
 export function quizCta(s: QuizState): string {
- if (s.winner) return 'Claim ₹299 Offer';
  if (s.competition.status === 'RESULTS_PUBLISHED') return 'View Results';
  if (s.attempt) return s.attempt.status === 'ACTIVE' ? 'Resume Quiz' : 'View Submission';
  if (s.competition.status === 'UNDER_REVIEW' || s.competition.status === 'CLOSED') return 'Results Under Review';

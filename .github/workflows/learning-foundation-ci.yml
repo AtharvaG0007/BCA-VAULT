@@ -1,0 +1,38 @@
+name: Learning Foundation CI
+
+on:
+  push:
+    branches:
+      - feat/free-ai-learning-arcade
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Frontend typecheck
+        run: npm run typecheck
+      - name: Edge Function typecheck
+        run: npm run typecheck:edge
+      - name: ESLint
+        run: npm run lint
+      - name: Database, Edge and access regressions
+        run: npm test
+      - name: Production build
+        run: npm run build
+      - name: Chromium fixture journeys
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+        run: npm run test:browser

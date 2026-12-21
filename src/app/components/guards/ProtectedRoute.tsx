@@ -24,19 +24,20 @@ export function ProtectedRoute({ allowedRoles, children }: Props) {
     if (location.pathname.startsWith("/admin") || allowedRoles.includes("superadmin")) {
       return <AdminShellSkeleton pathname={location.pathname} />;
     }
-    return <StudentShellSkeleton pathname={location.pathname} />;
+    return <StudentShellSkeleton />;
   }
 
   if (!user) {
     return <Navigate to="/auth/login" state={{ from: location }} replace />;
   }
 
-  if (!role || !allowedRoles.includes(role)) {
+  if(!role)return <main role="alert" className="p-8">Profile unavailable. <button onClick={()=>window.location.reload()}>Retry</button></main>;
+  if (!allowedRoles.includes(role)) {
     const home = role ? roleHome[role] : "/auth/login";
     return <Navigate to={home} replace />;
   }
 
-  if (role === "member" && appUser?.status === "suspended") {
+  if (role === "member" && appUser?.status === "suspended" && !["/notes","/app/notes","/pyq"].includes(location.pathname)) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-white rounded-3xl p-8 text-center shadow-lg border border-gray-100">
@@ -44,16 +45,16 @@ export function ProtectedRoute({ allowedRoles, children }: Props) {
             !
           </div>
           <h2 className="text-xl font-bold text-gray-900 mb-2" style={{ fontFamily: "var(--font-display)" }}>
-            Account Suspended
+            Limited account access
           </h2>
           <p className="text-sm text-gray-600 mb-6 leading-relaxed">
-            Your student account is currently suspended or pending verification. Please contact support via WhatsApp or email to resolve this.
+            Registered students can still read published notes. Contact support to check your account status.
           </p>
           <a
-            href="/"
+            href="/app/notes?s=0"
             className="inline-flex items-center justify-center px-5 py-2.5 bg-[#1E40AF] text-white rounded-xl text-xs font-bold hover:bg-[#1E3A8A] transition shadow-sm"
           >
-            Return Home
+            Open library
           </a>
         </div>
       </div>

@@ -11,7 +11,7 @@ const sections = [
   { id: "responsibilities", title: "4. User Responsibilities" },
   { id: "community", title: "5. Community Guidelines" },
   { id: "content", title: "6. Educational Content Disclaimer" },
-  { id: "payment", title: "7. Payment & Credits" },
+  { id: "access", title: "7. Academic access" },
   { id: "suspension", title: "8. Account Suspension Policy" },
   { id: "ip", title: "9. Intellectual Property" },
   { id: "copyright", title: "10. Copyright Policy" },
@@ -98,7 +98,7 @@ export function TermsPage() {
 
             <section id="description">
               <h2 className="text-xl font-bold text-gray-900 mb-3" style={{ fontFamily: "var(--font-display)" }}>3. Description of Service</h2>
-              <p className="text-gray-600 leading-relaxed">BCA Vault provides a marketplace for student-created and community-curated educational resources including lecture notes, previous year question (PYQ) papers, and study bundles for BCA (Bachelor of Computer Applications) students. The Platform also offers features including user accounts, a credits system, community discussions, and study analytics tools.</p>
+              <p className="text-gray-600 leading-relaxed">BCA Vault provides BCA study materials, practice exercises and revision tools.</p>
             </section>
 
             <section id="responsibilities">
@@ -141,30 +141,20 @@ export function TermsPage() {
               <p className="text-gray-600 leading-relaxed mt-3">Always cross-reference study materials with official university resources, textbooks, and faculty guidance.</p>
             </section>
 
-            <section id="payment">
-              <h2 className="text-xl font-bold text-gray-900 mb-3" style={{ fontFamily: "var(--font-display)" }}>7. Payment & Credits</h2>
-              <p className="text-gray-600 leading-relaxed mb-3">The Platform operates a virtual credits system for purchasing resources. The following terms apply:</p>
-              <ul className="list-disc list-inside text-gray-600 space-y-1 text-sm">
-                <li>Credits purchased are non-refundable except in cases of verified technical failure</li>
-                <li>Platform credits have no cash value and cannot be redeemed for money</li>
-                <li>Pricing for resources and credit packages is subject to change with prior notice</li>
-                <li>All payments are processed securely through third-party payment gateways</li>
-                <li>We are not responsible for payment failures caused by your bank or payment provider</li>
-              </ul>
-            </section>
+            <section id="access"><h2>7. Academic access</h2><p>Registered students may use published academic materials free of charge for personal study.</p></section>
 
             <section id="suspension">
               <h2 className="text-xl font-bold text-gray-900 mb-3" style={{ fontFamily: "var(--font-display)" }}>8. Account Suspension Policy</h2>
               <p className="text-gray-600 leading-relaxed mb-3">We reserve the right to suspend or permanently terminate accounts for the following:</p>
               <ul className="list-disc list-inside text-gray-600 space-y-1 text-sm">
                 <li>Violation of Community Guidelines</li>
-                <li>Fraudulent activity or payment disputes in bad faith</li>
+                <li>Fraudulent activity</li>
                 <li>Uploading inappropriate, illegal, or copyrighted content</li>
                 <li>Attempting to circumvent Platform security or access controls</li>
                 <li>Creating multiple accounts to bypass suspensions</li>
                 <li>Any conduct that we determine, in our sole discretion, to be harmful to the Platform or its users</li>
               </ul>
-              <p className="text-gray-600 leading-relaxed mt-3">Suspended accounts forfeit any remaining credits. Appeals may be submitted to contact@bcavault.in.</p>
+              <p className="text-gray-600 leading-relaxed mt-3">Appeals may be submitted to contact@bcavault.in.</p>
             </section>
 
             <section id="ip">
@@ -179,7 +169,7 @@ export function TermsPage() {
 
             <section id="liability">
               <h2 className="text-xl font-bold text-gray-900 mb-3" style={{ fontFamily: "var(--font-display)" }}>11. Limitation of Liability</h2>
-              <p className="text-gray-600 leading-relaxed">To the fullest extent permitted by law, BCA Vault shall not be liable for: inaccurate or misleading study materials; academic performance outcomes; third-party service failures (including Firebase, payment gateways, or WhatsApp); loss or corruption of user data; or any indirect, incidental, special, or consequential damages arising from your use of the Platform. The Platform is provided "as is" without warranties of any kind.</p>
+              <p className="text-gray-600 leading-relaxed">To the fullest extent permitted by law, BCA Vault shall not be liable for: inaccurate or misleading study materials; academic performance outcomes; third-party service failures (including Supabase or WhatsApp); loss or corruption of user data; or any indirect, incidental, special, or consequential damages arising from your use of the Platform. The Platform is provided "as is" without warranties of any kind.</p>
             </section>
 
             <section id="indemnification">

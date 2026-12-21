@@ -40,10 +40,12 @@ jobs:
         run: npx tsc -p supabase/functions/tsconfig.json --noEmit
 
       - name: Edge Functions verification suite
-        run: npx tsx scripts/test_edge_functions_types.ts
+        run: node --experimental-strip-types scripts/test_edge_functions_types.ts
 
-      - name: Document access regression tests
-        run: npm run test:notes
+      - name: Verify workspace and data access
+        run: |
+          npm run lint
+          npm test
 
       - name: Production Vite build
         run: npm run build
@@ -65,9 +67,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install Supabase CLI
-        run: |
-          npm install -g supabase@2.116.0
-          supabase --version
+        uses: supabase/setup-cli@v1
+        with:
+          version: 2.116.0
 
       - name: Validate database credentials
         env:
@@ -90,7 +92,9 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD || secrets.SUPABASEDB }}
         run: |
           echo "Running database migration dry-run..."
-          supabase db push --dry-run --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+          supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+          supabase migration list --linked
+          supabase db push --linked --dry-run --password "$SUPABASE_DB_PASSWORD"
 
       - name: Apply database migrations
         env:
@@ -99,7 +103,7 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD || secrets.SUPABASEDB }}
         run: |
           echo "Applying pending migrations to remote production database..."
-          supabase db push --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+          supabase db push --linked --password "$SUPABASE_DB_PASSWORD"
 
   # ─────────────────────────────────────────────────────────────
   # JOB 3: SUPABASE EDGE FUNCTIONS DEPLOYMENT
@@ -113,9 +117,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install Supabase CLI
-        run: |
-          npm install -g supabase@2.116.0
-          supabase --version
+        uses: supabase/setup-cli@v1
+        with:
+          version: 2.116.0
 
       - name: Validate Supabase access token
         env:
@@ -133,11 +137,11 @@ jobs:
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF || env.DEFAULT_PROJECT_REF }}
         run: supabase functions deploy email-admin --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt
 
-      - name: Deploy payment-evidence (no-verify-jwt for public submissions)
+      - name: Deploy payment-evidence (admin archive)
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN || secrets.SUPABASE }}
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF || env.DEFAULT_PROJECT_REF }}
-        run: supabase functions deploy payment-evidence --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt
+        run: supabase functions deploy payment-evidence --project-ref "$SUPABASE_PROJECT_REF" --use-api
 
       - name: Deploy public-support-chat (no-verify-jwt for website visitors)
         env:
@@ -145,11 +149,20 @@ jobs:
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF || env.DEFAULT_PROJECT_REF }}
         run: supabase functions deploy public-support-chat --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt
 
-      - name: Deploy gemini-chat (no-verify-jwt for public study assistant)
+      - name: Deploy gemini-chat (authenticated tutor alias)
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN || secrets.SUPABASE }}
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF || env.DEFAULT_PROJECT_REF }}
-        run: supabase functions deploy gemini-chat --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt
+        run: supabase functions deploy gemini-chat --project-ref "$SUPABASE_PROJECT_REF" --use-api
+
+      - name: Deploy compatibility and retired registration endpoints
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN || secrets.SUPABASE }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF || env.DEFAULT_PROJECT_REF }}
+        run: |
+          for fn in student-account-create student-account-claim generate-signed-url; do
+            supabase functions deploy "$fn" --project-ref "$SUPABASE_PROJECT_REF" --use-api
+          done
 
       # 2. Authenticated Edge Functions (verify_jwt preserved)
       - name: Deploy bca-admin (verify-jwt preserved)
@@ -191,7 +204,7 @@ jobs:
           ENDPOINT="https://${SUPABASE_PROJECT_REF}.supabase.co/functions/v1/email-admin"
           echo "Testing OPTIONS preflight on $ENDPOINT..."
           HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X OPTIONS "$ENDPOINT" \
-            -H "Origin: https://bca-vault.portalbcavault.workers.dev")
+            -H "Origin: https://bcavault.in")
           if [ "$HTTP_STATUS" != "200" ]; then
             echo "::error::Edge function returned status $HTTP_STATUS, expected 200."
             exit 1
@@ -203,6 +216,6 @@ jobs:
           echo "### Backend deployment workflow completed" >> $GITHUB_STEP_SUMMARY
           echo "- **Commit SHA:** \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
           echo "- **Branch:** \`${{ github.ref_name }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Frontend:** Verify deployment separately in Cloudflare Git Integration (\`https://bca-vault.portalbcavault.workers.dev\`)" >> $GITHUB_STEP_SUMMARY
+          echo "- **Frontend:** Verify deployment separately in Vercel (\`https://bcavault.in\`)" >> $GITHUB_STEP_SUMMARY
           echo "- **Database:** Migrations applied via Supabase CLI (\`supabase db push\`)" >> $GITHUB_STEP_SUMMARY
           echo "- **Edge Functions:** Deployed via Supabase Management API (\`--use-api\`)" >> $GITHUB_STEP_SUMMARY
