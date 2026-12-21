@@ -53,7 +53,7 @@ const admin = createClient(url, serviceKey, {
 // Rate limiting is persisted in Postgres so concurrent Edge Function instances
 // share the same user window. No in-memory limit is treated as authoritative.
 async function checkRateLimit(userId: string): Promise<boolean> {
-  const { data, error } = await admin.schema("private").rpc("consume_bca_ai_request", {
+  const { data, error } = await admin.rpc("consume_bca_ai_request", {
     p_user_id: userId,
     p_limit: 40,
     p_window_seconds: 300,
