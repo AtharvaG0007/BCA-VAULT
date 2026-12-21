@@ -5,13 +5,9 @@ import { LegalProvider, useLegal } from "./components/legal/LegalContext";
 import { DisclaimerModal } from "./components/legal/DisclaimerModal";
 import { ProtectedRoute } from "./components/guards/ProtectedRoute";
 import { lazy, Suspense } from "react";
-import { Navbar } from "./components/Navbar";
-import { Footer } from "./components/Footer";
 import { AdminAuthProvider } from "@/app/components/auth/AdminAuthContext";
 import { AdminProtectedRoute } from "./components/guards/AdminProtectedRoute";
 import { AdminPaymentEvidencePage } from "./components/pages/AdminPaymentEvidencePage";
-import { PublicSupportChat } from "./components/chatbot/PublicSupportChat";
-import { WhatsAppFloatingButton } from "./components/support/WhatsAppFloatingButton";
 import { StudentShellSkeleton } from "./components/student/StudentSkeletons";
 import { AdminSystemDeletionNav } from "./components/admin/AdminSystemDeletionNav";
 import { Toaster } from "./components/ui/sonner";
@@ -54,29 +50,20 @@ function safeLazy<T extends React.ComponentType<any>>(factory: () => Promise<{ d
   });
 }
 
-const HomePage = safeLazy(() => import("./components/pages/HomePage").then((m) => ({ default: m.HomePage })));
-const NotesPage = safeLazy(() => import("./components/pages/NotesPage").then((m) => ({ default: m.NotesPage })));
-const PYQPage = safeLazy(() => import("./components/pages/PYQPage").then((m) => ({ default: m.PYQPage })));
-const BundlesPage = safeLazy(() => import("./components/pages/BundlesPage").then((m) => ({ default: m.BundlesPage })));
-const ExamKitsPage = safeLazy(() => import("./components/pages/ExamKitsPage").then((m) => ({ default: m.ExamKitsPage })));
-const BootcampsPage = safeLazy(() => import("./components/pages/BootcampsPage").then((m) => ({ default: m.BootcampsPage })));
-const StudentExamKitsPortal = safeLazy(() => import("./components/pages/StudentExamKitsPortal").then((m) => ({ default: m.StudentExamKitsPortal })));
 const AdminExamKitsPage = safeLazy(() => import("./components/pages/AdminExamKitsPage").then((m) => ({ default: m.AdminExamKitsPage })));
-const PricingPage = safeLazy(() => import("./components/pages/PricingPage").then((m) => ({ default: m.PricingPage })));
-const ReferralPage = safeLazy(() => import("./components/pages/ReferralPage").then((m) => ({ default: m.ReferralPage })));
 const LoginPage = safeLazy(() => import("./components/pages/LoginPage").then((m) => ({ default: m.LoginPage })));
 const SuperAdminDashboard = safeLazy(() => import("./components/dashboards/SuperAdminDashboard").then((m) => ({ default: m.SuperAdminDashboard })));
 const AdminUserDeletionPage = safeLazy(() => import("./components/pages/AdminUserDeletionPage").then((m) => ({ default: m.AdminUserDeletionPage })));
 const AdminNoticeBoardPage = safeLazy(() => import("./components/pages/AdminNoticeBoardPage").then((m) => ({ default: m.AdminNoticeBoardPage })));
-const StudentNoticeBoardPage = safeLazy(() => import("./components/pages/StudentNoticeBoardPage").then((m) => ({ default: m.StudentNoticeBoardPage })));
-const StudentDashboard = safeLazy(() => import("./components/dashboards/StudentDashboard").then((m) => ({ default: m.StudentDashboard })));
 const TermsPage = safeLazy(() => import("./components/pages/TermsPage").then((m) => ({ default: m.TermsPage })));
 const PrivacyPage = safeLazy(() => import("./components/pages/PrivacyPage").then((m) => ({ default: m.PrivacyPage })));
 const LegalConsentPage = safeLazy(() => import("./components/pages/LegalConsentPage").then((m) => ({ default: m.LegalConsentPage })));
-const SuccessPage = safeLazy(() => import("./components/pages/SuccessPage").then((m) => ({ default: m.SuccessPage })));
-const PaymentPage = safeLazy(() => import("./components/pages/PaymentPage").then((m) => ({ default: m.PaymentPage })));
 const AdminLoginPage = safeLazy(() => import("./components/pages/AdminLoginPage").then((m) => ({ default: m.AdminLoginPage })));
 
+import {HomePage,Navbar,Footer,UpdatePassword} from "./learning/Public";
+const StudentDashboard=safeLazy(()=>import("./learning/Workspace"));
+const Quiz=safeLazy(()=>import("./components/quiz/QuizPage").then(m=>({default:m.QuizPage})));
+const AcademicAdmin=safeLazy(()=>import("./learning/AcademicAdmin"));
 function PageWrapper({ children }: { children: React.ReactNode }) {
   return <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} transition={{ duration: 0.22, ease: "easeOut" }} className="w-full max-w-full min-w-0">{children}</motion.div>;
 }
@@ -97,10 +84,7 @@ const noDisclaimerRoutes = ["/terms-and-conditions", "/privacy-policy", "/legal-
 function AppLayout() {
   const location = useLocation();
   const { hasAccepted } = useLegal();
-  const hideNav = noNavRoutes.some((p) => location.pathname.startsWith(p));
-  const isAuthRoute = location.pathname.startsWith("/auth");
-  const isStudentRoute = location.pathname.startsWith("/app");
-  const isPurchaseRoute = location.pathname.startsWith("/purchase") || location.pathname.startsWith("/payment");
+  const hideNav = /^\/(notes|pyq|semester)/.test(location.pathname) || noNavRoutes.some((p) => location.pathname.startsWith(p));
   const isAdminRoute = location.pathname.startsWith("/admin") || location.pathname.startsWith("/admin-root");
   const showDisclaimer = !hasAccepted && !noDisclaimerRoutes.some((p) => location.pathname.startsWith(p));
 
@@ -115,21 +99,7 @@ function AppLayout() {
           <AnimatePresence mode="wait">
             <Routes location={location} key={location.pathname}>
               <Route path="/" element={<PageWrapper><HomePage /></PageWrapper>} />
-              <Route path="/notes" element={<PageWrapper><NotesPage /></PageWrapper>} />
-              <Route path="/pyq" element={<PageWrapper><PYQPage /></PageWrapper>} />
-              <Route path="/pyq/analysis" element={<PageWrapper><PYQPage /></PageWrapper>} />
-              <Route path="/bundles" element={<PageWrapper><BundlesPage /></PageWrapper>} />
-              <Route path="/exam-kits" element={<PageWrapper><ExamKitsPage /></PageWrapper>} />
-              <Route path="/app/exam-kits" element={<ProtectedRoute allowedRoles={["member"]}><ExamKitsPage /></ProtectedRoute>} />
-              <Route path="/app/bootcamps" element={<ProtectedRoute allowedRoles={["member"]}><BootcampsPage /></ProtectedRoute>} />
-              <Route path="/app/exam-kits/portal" element={<ProtectedRoute allowedRoles={["member"]}><StudentExamKitsPortal /></ProtectedRoute>} />
-              <Route path="/referral" element={<Navigate to="/" replace />} />
-              <Route path="/referral-program" element={<Navigate to="/" replace />} />
-              <Route path="/pricing" element={<PageWrapper><PricingPage /></PageWrapper>} />
-              <Route path="/semester/:sem" element={<PageWrapper><NotesPage /></PageWrapper>} />
-              <Route path="/success" element={<PageWrapper><SuccessPage /></PageWrapper>} />
-              <Route path="/purchase" element={<PageWrapper><PaymentPage /></PageWrapper>} />
-              <Route path="/payment" element={<PageWrapper><PaymentPage /></PageWrapper>} />
+              <Route path="/auth/update-password" element={<UpdatePassword/>}/>
               <Route path="/auth/login" element={<PageWrapper><LoginPage /></PageWrapper>} />
               <Route path="/auth/signup" element={<PageWrapper><LoginPage initialMode="signup" /></PageWrapper>} />
               <Route path="/auth/register" element={<PageWrapper><LoginPage initialMode="signup" /></PageWrapper>} />
@@ -139,6 +109,8 @@ function AppLayout() {
               <Route path="/admin/login" element={<Navigate to="/admin-root-login" replace />} />
               <Route path="/dashboard" element={<RoleRedirect />} />
               <Route path="/dashboard/*" element={<RoleRedirect />} />
+              <Route path="/admin/academic" element={<AdminProtectedRoute allowedRoles={["superadmin"]}><AcademicAdmin/></AdminProtectedRoute>} />
+              {["/notes","/semester/:sem","/pyq","/pyq/analysis"].map(path=><Route key={path} path={path} element={<ProtectedRoute allowedRoles={["member"]}><StudentDashboard/></ProtectedRoute>}/>)}
               <Route path="/admin" element={<AdminProtectedRoute allowedRoles={["superadmin"]}><SuperAdminDashboard /></AdminProtectedRoute>} />
               <Route path="/admin/dashboard" element={<AdminProtectedRoute allowedRoles={["superadmin"]}><SuperAdminDashboard /></AdminProtectedRoute>} />
               <Route path="/admin/exam-kits" element={<AdminProtectedRoute allowedRoles={["superadmin"]}><AdminExamKitsPage /></AdminProtectedRoute>} />
@@ -151,12 +123,9 @@ function AppLayout() {
               <Route path="/admin-root/:subpage" element={<AdminProtectedRoute allowedRoles={["superadmin"]}><SuperAdminDashboard /></AdminProtectedRoute>} />
               <Route path="/superadmin" element={<Navigate to="/admin/dashboard" replace />} />
               <Route path="/superadmin/*" element={<Navigate to="/admin/dashboard" replace />} />
-              <Route path="/app/referral" element={<Navigate to="/app/dashboard" replace />} />
+              <Route path="/app/quiz/:competitionId?" element={<ProtectedRoute allowedRoles={["member"]}><Quiz/></ProtectedRoute>} />
               <Route path="/app/dashboard" element={<ProtectedRoute allowedRoles={["member"]}><StudentDashboard /></ProtectedRoute>} />
-              <Route path="/app/notices" element={<ProtectedRoute allowedRoles={["member"]}><StudentNoticeBoardPage /></ProtectedRoute>} />
               <Route path="/app/*" element={<ProtectedRoute allowedRoles={["member"]}><StudentDashboard /></ProtectedRoute>} />
-              <Route path="/student/exam-kits" element={<ProtectedRoute allowedRoles={["member"]}><StudentExamKitsPortal /></ProtectedRoute>} />
-              <Route path="/student/exam-kits/*" element={<ProtectedRoute allowedRoles={["member"]}><StudentExamKitsPortal /></ProtectedRoute>} />
               <Route path="/student" element={<Navigate to="/app/dashboard" replace />} />
               <Route path="/student/*" element={<Navigate to="/app/dashboard" replace />} />
               <Route path="/terms-and-conditions" element={<TermsPage />} />
@@ -168,8 +137,6 @@ function AppLayout() {
         </Suspense>
       </div>
       {!hideNav && <Footer />}
-      {!isAdminRoute && <WhatsAppFloatingButton />}
-      {!isAdminRoute && !isStudentRoute && !isAuthRoute && <><PublicSupportChat /></>}
       <Toaster />
     </div>
   );

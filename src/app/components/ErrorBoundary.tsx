@@ -1,3 +1,4 @@
+import {supabase,adminSupabase} from "@/lib/supabase/client";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle, RefreshCw, Home } from "lucide-react";
 
@@ -22,7 +23,9 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    // Keep internal error logging sanitized in production
+    const area=location.pathname.startsWith("/admin")?"admin":location.pathname.startsWith("/app")?"student":"public";
+    const client=area==="admin"?adminSupabase:supabase;
+    void client.rpc("report_learning_error",{area}).then(()=>{},()=>{});
     if (import.meta.env.DEV) {
       console.error("ErrorBoundary caught an unhandled error:", error, errorInfo);
     }

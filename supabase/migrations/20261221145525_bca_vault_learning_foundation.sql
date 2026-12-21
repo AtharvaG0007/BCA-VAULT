@@ -85,9 +85,9 @@ create or replace function public.consume_bca_ai_request(
 language sql
 security definer
 set search_path = ''
-as $
+as $$
   select private.consume_bca_ai_request(p_user_id, p_limit, p_window_seconds);
-$;
+$$;
 revoke all on function public.consume_bca_ai_request(uuid, integer, integer) from public, anon, authenticated;
 grant execute on function public.consume_bca_ai_request(uuid, integer, integer) to service_role;
 

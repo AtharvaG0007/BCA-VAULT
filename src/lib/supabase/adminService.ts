@@ -1,22 +1,6 @@
 import { supabase, adminSupabase, publicAnonKey, supabaseUrl } from "./client";
 import type { CreateStudentPayload, CreateStudentResponse } from "./types";
 
-const studentFn = async <T>(path: string, body: unknown): Promise<T> => {
-  const { data: { session } } = await supabase.auth.getSession();
-  const response = await fetch(`${supabaseUrl}/functions/v1/make-server-6704fe8f${path}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "apikey": publicAnonKey,
-      Authorization: `Bearer ${session?.access_token ?? ""}`,
-    },
-    body: JSON.stringify(body),
-  });
-  const json = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(json.error ?? "Student operation failed.");
-  return json as T;
-};
-
 const adminFn = async <T>(path: string, body: unknown): Promise<T> => {
   const { data: { session } } = await adminSupabase.auth.getSession();
   const response = await fetch(`${supabaseUrl}/functions/v1/bca-admin${path}`, {
@@ -48,7 +32,8 @@ export const adminApi = {
       q = q.or(`full_name.ilike.%${search}%,email.ilike.%${search}%,utr.ilike.%${search}%,reference_id.ilike.%${search}%`);
     return q;
   },
-  listStudents: async (search = "") => {
+  listStudents: async (search = "", page=0) => {
+    search=search.replace(/[^a-zA-Z0-9@. +_-]/g,"").slice(0,100);
     const attachBundleAccess = async (students: any[]) => {
       if (!students.length) return students;
       const ids = students.map((student) => student.user_id).filter(Boolean);
@@ -71,7 +56,7 @@ export const adminApi = {
     };
 
     try {
-      const res = await adminFn<{ success: boolean; data: any[]; count?: number }>("/students/list", { search });
+      const res = await adminFn<{ success: boolean; data: any[]; count?: number }>("/students/list", { search,page });
       if (res && res.data) {
         return { data: await attachBundleAccess(res.data), error: null, count: res.count ?? res.data.length };
       }
@@ -83,7 +68,7 @@ export const adminApi = {
       .from("profiles")
       .select("user_id,full_name,email,phone,course,semester,status,created_at,updated_at", { count: "exact" })
       .order("created_at", { ascending: false })
-      .range(0, 999);
+      .range(page*50,page*50+49);
 
     if (search) {
       q = q.or(`full_name.ilike.%${search}%,email.ilike.%${search}%,phone.ilike.%${search}%`);
@@ -345,7 +330,7 @@ export const adminApi = {
   // ── Notice Board (Admin) ──────────────────────────────────────────────
   listAllNotices: () =>
     adminSupabase
-      .from("admin_notices")
+      .from("notices")
       .select("*")
       .order("created_at", { ascending: false })
       .range(0, 99),
@@ -359,7 +344,7 @@ export const adminApi = {
   }) => {
     const { data: { user } } = await adminSupabase.auth.getUser();
     if (!user) throw new Error("Unauthenticated");
-    const { error } = await adminSupabase.from("admin_notices").insert({
+    const { error } = await adminSupabase.from("notices").insert({
       ...notice,
       created_by: user.id,
     });
@@ -377,7 +362,7 @@ export const adminApi = {
     }>
   ) => {
     const { error } = await adminSupabase
-      .from("admin_notices")
+      .from("notices")
       .update(updates)
       .eq("id", id);
     if (error) throw error;
@@ -385,7 +370,7 @@ export const adminApi = {
 
   deleteNoticeById: async (id: string) => {
     const { error } = await adminSupabase
-      .from("admin_notices")
+      .from("notices")
       .delete()
       .eq("id", id);
     if (error) throw error;
@@ -396,8 +381,8 @@ export const adminApi = {
 // Fetches only published notices using the student Supabase client (RLS enforced).
 export async function fetchPublishedNotices() {
   const { data, error } = await supabase
-    .from("admin_notices")
-    .select("id,title,message,type,priority,published,created_at")
+    .from("notices")
+    .select("id,title,message,type:notice_type,priority,published,created_at")
     .eq("published", true)
     .order("created_at", { ascending: false })
     .range(0, 50);

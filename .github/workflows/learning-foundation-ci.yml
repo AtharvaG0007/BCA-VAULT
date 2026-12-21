@@ -26,10 +26,13 @@ jobs:
         run: npm run typecheck
       - name: Edge Function typecheck
         run: npm run typecheck:edge
-      - name: Existing regression tests
-        run: |
-          npm run test:quiz
-          npm run test:exam-kits
-          npm run test:notes
+      - name: ESLint
+        run: npm run lint
+      - name: Database, Edge and access regressions
+        run: npm test
       - name: Production build
         run: npm run build
+      - name: Chromium fixture journeys
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+        run: npm run test:browser

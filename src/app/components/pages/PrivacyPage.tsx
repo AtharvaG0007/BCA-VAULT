@@ -86,8 +86,8 @@ export function PrivacyPage() {
                   <p>Pages visited, content viewed, downloads completed, search queries, and feature usage patterns.</p>
                 </div>
                 <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
-                  <p className="font-semibold text-gray-800 mb-1">Transaction Data</p>
-                  <p>Credits purchased, resources bought, download history, and payment references (not payment card data).</p>
+                  <p className="font-semibold text-gray-800 mb-1">Learning data</p>
+                  <p>Study tasks, revision history, game attempts and bookmarks. Questions and selected academic context may be sent to Gemini, Groq or OpenRouter. Avoid sharing personal details.</p>
                 </div>
                 <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
                   <p className="font-semibold text-gray-800 mb-1">Legal Acceptance Records</p>
@@ -114,7 +114,7 @@ export function PrivacyPage() {
               <p className="text-gray-600 leading-relaxed mb-3">BCA Vault uses Supabase (by Google) for the following services:</p>
               <ul className="list-disc list-inside text-gray-600 space-y-1 text-sm">
                 <li><strong>Supabase Authentication</strong> — User account management and login</li>
-                <li><strong>Supabase Database</strong> — Storing user profiles, purchase history, credits, activity logs, and legal acceptance records</li>
+                <li><strong>Supabase Database</strong> — Storing user profiles, historical records, activity logs, and legal acceptance records</li>
                 <li><strong>Supabase Storage</strong> — Hosting study resources and uploaded content</li>
               </ul>
               <p className="text-gray-600 text-sm mt-3">Supabase is operated by Google LLC and processes data in accordance with <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="text-[#1E40AF] underline">Google's Privacy Policy</a>. Data is stored on Google's secure servers.</p>
@@ -125,7 +125,7 @@ export function PrivacyPage() {
               <p className="text-gray-600 leading-relaxed mb-3">We use collected information to:</p>
               <ul className="list-disc list-inside text-gray-600 space-y-1 text-sm">
                 <li>Create and manage your user account</li>
-                <li>Process credits purchases and resource downloads</li>
+                <li>Provide resource downloads</li>
                 <li>Provide role-based access (member, admin, superadmin)</li>
                 <li>Send important account notifications and security alerts</li>
                 <li>Improve Platform features and user experience</li>
@@ -140,7 +140,6 @@ export function PrivacyPage() {
               <p className="text-gray-600 leading-relaxed mb-3">We do <strong>NOT</strong> sell your personal data. We share data only in the following limited circumstances:</p>
               <ul className="list-disc list-inside text-gray-600 space-y-1 text-sm">
                 <li><strong>Supabase</strong> — For authentication and database services</li>
-                <li><strong>Payment Processors</strong> — For processing credit purchases (we never see your payment card details)</li>
                 <li><strong>Law Enforcement</strong> — When required by applicable law, court order, or government request</li>
               </ul>
               <p className="text-gray-600 text-sm mt-3">We will never share your personal information with Bharati Vidyapeeth University, faculty members, or any academic institution.</p>
@@ -183,7 +182,7 @@ export function PrivacyPage() {
                     <p>Retained for 2 years after last login. Deleted upon account deletion request.</p>
                   </div>
                   <div className="bg-gray-50 rounded-xl p-3 border border-gray-100">
-                    <p className="font-semibold text-gray-800 mb-1">Transaction Data</p>
+                    <p className="font-semibold text-gray-800 mb-1">Learning data</p>
                     <p>Retained for 7 years for legal and financial compliance requirements.</p>
                   </div>
                   <div className="bg-gray-50 rounded-xl p-3 border border-gray-100">
