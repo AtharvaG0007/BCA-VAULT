@@ -16,6 +16,7 @@ create table if not exists public.ai_response_cache (
 create index if not exists ai_response_cache_expires_idx on public.ai_response_cache (expires_at);
 alter table public.ai_response_cache enable row level security;
 revoke all on public.ai_response_cache from anon, authenticated;
+grant all on public.ai_response_cache to service_role;
 
 create table if not exists public.ai_request_windows (
   user_id uuid primary key references auth.users(id) on delete cascade,
@@ -25,6 +26,7 @@ create table if not exists public.ai_request_windows (
 );
 alter table public.ai_request_windows enable row level security;
 revoke all on public.ai_request_windows from anon, authenticated;
+grant all on public.ai_request_windows to service_role;
 
 create or replace function private.consume_bca_ai_request(
   p_user_id uuid,
@@ -153,11 +155,11 @@ create policy "Students can read their own game attempts"
 insert into public.learning_games
   (id, title, description, subject_code, semester, game_type, estimated_minutes, difficulty, published, config)
 values
-  ('c-pointer-memory-lab', 'Pointer Memory Lab', 'Trace addresses, dereferencing and pointer changes in a safe visual memory challenge.', '101', 1, 'simulation', 12, 'beginner', true,
+  ('c-pointer-memory-lab', 'Pointer Memory Lab', 'Trace addresses, dereferencing and pointer changes in a safe visual memory challenge.', 'APDC', 1, 'simulation', 12, 'beginner', true,
    '{"topics":["Pointers","Address-of operator","Dereference operator","Pointer arithmetic"],"learning_objective":"Explain how a pointer stores and accesses a memory address.","scoring":"correctness"}'::jsonb),
-  ('c-recursion-stack-quest', 'Recursion Stack Quest', 'Predict function calls, base cases and stack unwinding to solve recursion puzzles.', '101', 1, 'puzzle', 10, 'beginner', true,
+  ('c-recursion-stack-quest', 'Recursion Stack Quest', 'Predict function calls, base cases and stack unwinding to solve recursion puzzles.', 'APDC', 1, 'puzzle', 10, 'beginner', true,
    '{"topics":["Recursion","Base case","Recursive case","Stack frames"],"learning_objective":"Trace recursive calls and identify the stopping condition.","scoring":"correctness"}'::jsonb),
-  ('web-dom-bug-hunt', 'DOM Bug Hunt', 'Find and fix beginner DOM selection and event-handling mistakes in short snippets.', '105', 1, 'arcade', 12, 'beginner', true,
+  ('web-dom-bug-hunt', 'DOM Bug Hunt', 'Find and fix beginner DOM selection and event-handling mistakes in short snippets.', 'CSWT', 1, 'arcade', 12, 'beginner', true,
    '{"topics":["DOM","querySelector","Events","Form validation"],"learning_objective":"Connect DOM selection and event handlers to visible page behaviour.","scoring":"correctness"}'::jsonb)
 on conflict (id) do update set
   title = excluded.title,
@@ -175,6 +177,7 @@ on conflict (id) do update set
 revoke insert, update, delete on public.learning_games from anon, authenticated;
 revoke insert, update, delete on public.student_game_progress from anon, authenticated;
 revoke insert, update, delete on public.game_attempts from anon, authenticated;
+grant all on public.learning_games, public.student_game_progress, public.game_attempts to service_role;
 grant select on public.learning_games to authenticated;
 grant select on public.student_game_progress to authenticated;
 grant select on public.game_attempts to authenticated;
