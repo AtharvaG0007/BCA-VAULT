@@ -74,6 +74,21 @@ revoke all on function private.consume_bca_ai_request(uuid, integer, integer) fr
 grant usage on schema private to service_role;
 grant execute on function private.consume_bca_ai_request(uuid, integer, integer) to service_role;
 
+-- PostgREST can call the exposed public wrapper while the implementation remains private.
+create or replace function public.consume_bca_ai_request(
+  p_user_id uuid,
+  p_limit integer default 40,
+  p_window_seconds integer default 300
+) returns boolean
+language sql
+security definer
+set search_path = ''
+as $
+  select private.consume_bca_ai_request(p_user_id, p_limit, p_window_seconds);
+$;
+revoke all on function public.consume_bca_ai_request(uuid, integer, integer) from public, anon, authenticated;
+grant execute on function public.consume_bca_ai_request(uuid, integer, integer) to service_role;
+
 create table if not exists public.learning_games (
   id text primary key,
   title text not null,
@@ -134,6 +149,26 @@ drop policy if exists "Students can read their own game attempts" on public.game
 create policy "Students can read their own game attempts"
   on public.game_attempts for select to authenticated
   using ((select auth.uid()) = user_id);
+
+insert into public.learning_games
+  (id, title, description, subject_code, semester, game_type, estimated_minutes, difficulty, published, config)
+values
+  ('c-pointer-memory-lab', 'Pointer Memory Lab', 'Trace addresses, dereferencing and pointer changes in a safe visual memory challenge.', '101', 1, 'simulation', 12, 'beginner', true,
+   '{"topics":["Pointers","Address-of operator","Dereference operator","Pointer arithmetic"],"learning_objective":"Explain how a pointer stores and accesses a memory address.","scoring":"correctness"}'::jsonb),
+  ('c-recursion-stack-quest', 'Recursion Stack Quest', 'Predict function calls, base cases and stack unwinding to solve recursion puzzles.', '101', 1, 'puzzle', 10, 'beginner', true,
+   '{"topics":["Recursion","Base case","Recursive case","Stack frames"],"learning_objective":"Trace recursive calls and identify the stopping condition.","scoring":"correctness"}'::jsonb),
+  ('web-dom-bug-hunt', 'DOM Bug Hunt', 'Find and fix beginner DOM selection and event-handling mistakes in short snippets.', '105', 1, 'arcade', 12, 'beginner', true,
+   '{"topics":["DOM","querySelector","Events","Form validation"],"learning_objective":"Connect DOM selection and event handlers to visible page behaviour.","scoring":"correctness"}'::jsonb)
+on conflict (id) do update set
+  title = excluded.title,
+  description = excluded.description,
+  subject_code = excluded.subject_code,
+  semester = excluded.semester,
+  game_type = excluded.game_type,
+  estimated_minutes = excluded.estimated_minutes,
+  difficulty = excluded.difficulty,
+  config = excluded.config,
+  updated_at = now();
 
 -- Writes are intentionally server-only. A later game-submit Edge Function must
 -- validate answers and calculate scores before writing attempts/progress.
